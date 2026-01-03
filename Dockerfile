@@ -22,10 +22,9 @@ COPY pyproject.toml .
 # Setup venv and install packages
 RUN uv venv && \
   uv pip install -r pyproject.toml && \
-  uv cache clean
-
-# Create config directory
-RUN mkdir -p /config
+  uv cache clean && \
+  # Create config dir
+  mkdir -p /config
 
 # Set permissions
 RUN chmod +x main.py
