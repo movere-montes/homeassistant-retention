@@ -1,5 +1,6 @@
-# Directories
+# Ignored directories
 __pycache__/
+.ansible/
 .git/
 .idea/
 .venv/
@@ -8,8 +9,9 @@ build/
 dist/
 venv/
 
-# Files
+# Ignored files
 .DS_Store
 .env
 .env.*
 *.log
+.gitignore

@@ -1,4 +1,4 @@
-"""Database operaties"""
+"""Database operations"""
 
 import logging
 from datetime import datetime, timedelta
@@ -13,38 +13,38 @@ logger = logging.getLogger(__name__)
 
 
 class DatabaseManager:
-    """Beheert database connecties en operaties"""
+    """Manages database connections and operations"""
     
     def __init__(self, db_config: DatabaseConfig):
-        """Initialiseer database connectie"""
+        """Initialize database connection"""
         self.engine = create_engine(db_config.url, echo=False, pool_pre_ping=True)
         self.SessionLocal = sessionmaker(bind=self.engine)
     
     def get_session(self) -> Session:
-        """Maak nieuwe database sessie"""
+        """Create new database session"""
         return self.SessionLocal()
     
     def close(self):
-        """Sluit database connectie"""
+        """Close database connection"""
         self.engine.dispose()
 
 
 class SensorAnalyzer:
-    """Analyseert sensor data"""
+    """Analyzes sensor data"""
     
     def __init__(self, session: Session):
         self.session = session
     
     def get_metadata_id(self, entity_id: str) -> Optional[int]:
-        """Haal metadata_id op voor een entity"""
+        """Get metadata_id for an entity"""
         result = self.session.query(StatesMeta.metadata_id).filter(
             StatesMeta.entity_id == entity_id
         ).first()
         return result[0] if result else None
     
-    def get_record_count(self, metadata_id: int, 
+    def get_record_count(self, metadata_id: int,
                         before_date: Optional[datetime] = None) -> int:
-        """Tel aantal records voor een sensor"""
+        """Count records for a sensor"""
         query = self.session.query(func.count(States.state_id)).filter(
             States.metadata_id == metadata_id
         )
@@ -53,7 +53,7 @@ class SensorAnalyzer:
         return query.scalar()
     
     def get_date_range(self, metadata_id: int) -> Tuple[Optional[datetime], Optional[datetime]]:
-        """Haal oudste en nieuwste record timestamps op"""
+        """Get oldest and newest record timestamps"""
         result = self.session.query(
             func.min(States.last_updated_ts),
             func.max(States.last_updated_ts)
@@ -61,28 +61,28 @@ class SensorAnalyzer:
         return result if result else (None, None)
     
     def analyze_sensor(self, sensor_config: SensorConfig) -> Optional[Dict]:
-        """Analyseer sensor en return statistieken"""
+        """Analyze sensor and return statistics"""
         metadata_id = self.get_metadata_id(sensor_config.entity_id)
         if not metadata_id:
-            logger.warning(f"Entity {sensor_config.entity_id} niet gevonden in database")
+            logger.warning(f"Entity {sensor_config.entity_id} not found in database")
             return None
         
-        # Totaal aantal records
+        # Total number of records
         total_records = self.get_record_count(metadata_id)
         
-        # Records die gedownsampled zouden worden
+        # Records that would be downsampled
         downsample_count = 0
         if sensor_config.downsample_after_days:
             cutoff = datetime.now() - timedelta(days=sensor_config.downsample_after_days)
             downsample_count = self.get_record_count(metadata_id, before_date=cutoff)
         
-        # Records die verwijderd zouden worden
+        # Records that would be deleted
         purge_count = 0
         if sensor_config.retention_days:
             cutoff = datetime.now() - timedelta(days=sensor_config.retention_days)
             purge_count = self.get_record_count(metadata_id, before_date=cutoff)
         
-        # Datum range
+        # Date range
         oldest, newest = self.get_date_range(metadata_id)
         
         return {
@@ -97,7 +97,7 @@ class SensorAnalyzer:
 
 
 class DataDownsampler:
-    """Downsamplet sensor data"""
+    """Downsamples sensor data"""
     
     def __init__(self, session: Session, dry_run: bool = False):
         self.session = session
@@ -105,15 +105,15 @@ class DataDownsampler:
     
     def downsample_sensor(self, metadata_id: int, sensor_config: SensorConfig) -> int:
         """
-        Downsample oude data naar lagere resolutie
-        Returns: aantal verwijderde records
+        Downsample old data to a lower resolution
+        Returns: number of deleted records
         """
         cutoff_date = datetime.now() - timedelta(days=sensor_config.downsample_after_days)
         interval_hours = sensor_config.downsample_interval_minutes / 60
         
         logger.info(f"Downsampling {sensor_config.entity_id} (data < {cutoff_date.date()})")
         
-        # Vind alle buckets met meerdere datapunten
+        # Find all buckets with multiple data points
         query = text("""
             SELECT 
                 DATE_TRUNC('hour', last_updated_ts) + 
@@ -154,7 +154,7 @@ class DataDownsampler:
             bucket_end = bucket_start + timedelta(hours=interval_hours)
             
             if not self.dry_run:
-                # Update het te behouden punt
+                # Update the point to keep
                 self.session.execute(
                     text("""
                         UPDATE states
@@ -169,7 +169,7 @@ class DataDownsampler:
                     }
                 )
                 
-                # Verwijder alle andere punten
+                # Delete all other points
                 deleted = self.session.execute(
                     text("""
                         DELETE FROM states
@@ -196,7 +196,7 @@ class DataDownsampler:
 
 
 class DataPurger:
-    """Verwijdert oude sensor data"""
+    """Deletes old sensor data"""
     
     def __init__(self, session: Session, dry_run: bool = False):
         self.session = session
@@ -204,8 +204,8 @@ class DataPurger:
     
     def purge_old_data(self, metadata_id: int, sensor_config: SensorConfig) -> int:
         """
-        Verwijder data ouder dan retention periode
-        Returns: aantal verwijderde records
+        Delete data older than the retention period
+        Returns: number of deleted records
         """
         cutoff_date = datetime.now() - timedelta(days=sensor_config.retention_days)
         
@@ -223,7 +223,7 @@ class DataPurger:
             deleted = result.rowcount
             self.session.commit()
         else:
-            # Dry run - tel hoeveel we zouden verwijderen
+            # Dry run - count how many we would delete
             deleted = self.session.query(func.count(States.state_id)).filter(
                 and_(
                     States.metadata_id == metadata_id,

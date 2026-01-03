@@ -11,10 +11,10 @@ COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /uvx /bin/
 # Install python and set global
 RUN uv python install ${PYTHON_VERSION}
 
-# Werkdirectory
+# Working directory
 WORKDIR /app
 
-# Kopieer applicatie code
+# Copy application code
 COPY app/ ./app/
 COPY main.py .
 COPY pyproject.toml .
@@ -24,7 +24,7 @@ RUN uv venv && \
   uv pip install -r pyproject.toml && \
   uv cache clean
 
-# Maak config directory
+# Create config directory
 RUN mkdir -p /config
 
 # Set permissions

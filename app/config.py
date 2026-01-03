@@ -1,4 +1,4 @@
-"""Configuratie management"""
+"""Configuration management"""
 
 import yaml
 from typing import List, Optional
@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 @dataclass
 class DatabaseConfig:
-    """Database configuratie"""
+    """Database configuration"""
     host: str
     port: int
     database: str
@@ -16,7 +16,7 @@ class DatabaseConfig:
     
     @property
     def url(self) -> str:
-        """Genereer SQLAlchemy database URL"""
+        """Generate SQLAlchemy database URL"""
         return (
             f"postgresql://{self.user}:{self.password}"
             f"@{self.host}:{self.port}/{self.database}"
@@ -25,29 +25,29 @@ class DatabaseConfig:
 
 @dataclass
 class SensorConfig:
-    """Configuratie voor een individuele sensor"""
+    """Configuration for an individual sensor"""
     entity_id: str
     downsample_after_days: Optional[int] = None
     downsample_interval_minutes: int = 60
     retention_days: Optional[int] = None
     
     def __post_init__(self):
-        """Valideer configuratie"""
+        """Validate configuration"""
         if self.downsample_after_days is not None and self.downsample_after_days < 0:
-            raise ValueError(f"downsample_after_days moet positief zijn voor {self.entity_id}")
+            raise ValueError(f"downsample_after_days must be non-negative for {self.entity_id}")
         
         if self.retention_days is not None and self.retention_days < 0:
-            raise ValueError(f"retention_days moet positief zijn voor {self.entity_id}")
+            raise ValueError(f"retention_days must be non-negative for {self.entity_id}")
         
         if self.downsample_interval_minutes < 1:
-            raise ValueError(f"downsample_interval_minutes moet minimaal 1 zijn voor {self.entity_id}")
+            raise ValueError(f"downsample_interval_minutes must be at least 1 for {self.entity_id}")
 
 
 class Config:
-    """Hoofdconfiguratie"""
+    """Main configuration"""
     
     def __init__(self, config_file: str):
-        """Laad configuratie vanuit YAML bestand"""
+        """Load configuration from YAML file"""
         with open(config_file, 'r') as f:
             data = yaml.safe_load(f)
         
@@ -72,7 +72,7 @@ class Config:
             ))
     
     def get_sensor(self, entity_id: str) -> Optional[SensorConfig]:
-        """Haal specifieke sensor configuratie op"""
+        """Get a specific sensor configuration"""
         for sensor in self.sensors:
             if sensor.entity_id == entity_id:
                 return sensor

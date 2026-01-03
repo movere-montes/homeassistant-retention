@@ -19,10 +19,10 @@ def cli():
 
 @cli.command()
 @click.option('--config', '-c', default='/config/retention_config.yaml',
-              help='Pad naar configuratie bestand')
-@click.option('--entity', '-e', help='Analyseer alleen deze entity')
+              help='Path to configuration file')
+@click.option('--entity', '-e', help='Analyze only this entity')
 def analyze(config, entity):
-    """Analyseer database zonder wijzigingen"""
+    """Analyze the database without making changes"""
     try:
         cfg = Config(config)
         cleaner = HADatabaseCleaner(cfg, dry_run=True)
@@ -35,13 +35,13 @@ def analyze(config, entity):
 
 @cli.command()
 @click.option('--config', '-c', default='/config/retention_config.yaml',
-              help='Pad naar configuratie bestand')
+              help='Path to configuration file')
 @click.option('--dry-run', '-d', is_flag=True,
-              help='Toon wat zou gebeuren zonder te verwijderen')
-@click.option('--entity', '-e', help='Process alleen deze entity')
+              help='Show what would happen without deleting')
+@click.option('--entity', '-e', help='Process only this entity')
 @click.option('--verbose', '-v', is_flag=True, help='Verbose logging')
 def cleanup(config, dry_run, entity, verbose):
-    """Voer database cleanup uit"""
+    """Perform database cleanup"""
     if verbose:
         logging.getLogger().setLevel(logging.DEBUG)
     
@@ -57,12 +57,12 @@ def cleanup(config, dry_run, entity, verbose):
 
 @cli.command()
 @click.option('--config', '-c', default='/config/retention_config.yaml',
-              help='Pad naar configuratie bestand')
+              help='Path to configuration file')
 def validate(config):
-    """Valideer configuratie bestand"""
+    """Validate configuration file"""
     try:
         cfg = Config(config)
-        console.print(f"[green]✓ Configuratie is geldig[/green]")
+        console.print(f"[green]✓ Configuration is valid[/green]")
         console.print(f"  Database: {cfg.database.host}:{cfg.database.port}/{cfg.database.database}")
         console.print(f"  Sensors: {len(cfg.sensors)}")
         
@@ -70,5 +70,5 @@ def validate(config):
             console.print(f"    - {sensor.entity_id}")
     
     except Exception as e:
-        console.print(f"[red]✗ Configuratie fout: {e}[/red]")
+        console.print(f"[red]✗ Configuration error: {e}[/red]")
         raise click.Abort()

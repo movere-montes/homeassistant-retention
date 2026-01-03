@@ -1,4 +1,4 @@
-"""SQLAlchemy models voor Home Assistant database"""
+"""SQLAlchemy models for Home Assistant database"""
 
 from sqlalchemy import Column, Integer, String, DateTime, BigInteger
 from sqlalchemy.ext.declarative import declarative_base
@@ -7,7 +7,7 @@ Base = declarative_base()
 
 
 class StatesMeta(Base):
-    """Home Assistant states_meta tabel"""
+    """Home Assistant states_meta table"""
     __tablename__ = 'states_meta'
     
     metadata_id = Column(Integer, primary_key=True)
@@ -15,7 +15,7 @@ class StatesMeta(Base):
 
 
 class States(Base):
-    """Home Assistant states tabel"""
+    """Home Assistant states table"""
     __tablename__ = 'states'
     
     state_id = Column(BigInteger, primary_key=True)

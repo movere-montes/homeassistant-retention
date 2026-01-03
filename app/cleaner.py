@@ -1,4 +1,4 @@
-"""Hoofdlogica voor database cleanup"""
+"""Core logic for database cleanup"""
 
 import logging
 from typing import List, Dict, Optional
@@ -17,27 +17,27 @@ class HADatabaseCleaner:
     """Home Assistant database cleanup orchestrator"""
     
     def __init__(self, config: Config, dry_run: bool = False):
-        """Initialiseer cleaner met configuratie"""
+        """Initialize cleaner with configuration"""
         self.config = config
         self.dry_run = dry_run
         self.db_manager = DatabaseManager(config.database)
         
         if dry_run:
-            console.print("[yellow]🔍 DRY RUN MODE - Geen data wordt verwijderd[/yellow]\n")
+            console.print("[yellow]🔍 DRY RUN MODE - No data will be deleted[/yellow]\n")
     
     def show_analysis(self, entity_filter: Optional[str] = None):
-        """Toon analyse van alle sensors"""
+        """Show analysis of all sensors"""
         session = self.db_manager.get_session()
         analyzer = SensorAnalyzer(session)
         
         sensors = self._filter_sensors(entity_filter)
         
-        table = Table(title="📊 Database Analyse")
+        table = Table(title="📊 Database Analysis")
         table.add_column("Entity", style="cyan")
-        table.add_column("Totaal Records", justify="right", style="white")
-        table.add_column("Te Downsamplen", justify="right", style="yellow")
-        table.add_column("Te Verwijderen", justify="right", style="red")
-        table.add_column("Oudste Data", style="dim")
+        table.add_column("Total Records", justify="right", style="white")
+        table.add_column("To Downsample", justify="right", style="yellow")
+        table.add_column("To Delete", justify="right", style="red")
+        table.add_column("Oldest Data", style="dim")
         
         for sensor in sensors:
             analysis = analyzer.analyze_sensor(sensor)
@@ -54,14 +54,14 @@ class HADatabaseCleaner:
         session.close()
     
     def run_cleanup(self, entity_filter: Optional[str] = None):
-        """Voer cleanup uit voor geconfigureerde sensors"""
+        """Run cleanup for configured sensors"""
         sensors = self._filter_sensors(entity_filter)
         
         if not sensors:
-            console.print(f"[red]❌ Geen sensors gevonden{f' voor filter: {entity_filter}' if entity_filter else ''}[/red]")
+            console.print(f"[red]❌ No sensors found{f' for filter: {entity_filter}' if entity_filter else ''}[/red]")
             return
         
-        console.print(f"\n[bold]🧹 Start cleanup voor {len(sensors)} sensor(s)[/bold]\n")
+        console.print(f"\n[bold]🧹 Start cleanup for {len(sensors)} sensor(s)[/bold]\n")
         
         results = []
         for sensor in sensors:
@@ -72,14 +72,14 @@ class HADatabaseCleaner:
         self._print_summary(results)
     
     def _filter_sensors(self, entity_filter: Optional[str] = None) -> List[SensorConfig]:
-        """Filter sensors op basis van entity_id"""
+        """Filter sensors based on entity_id"""
         if entity_filter:
             sensor = self.config.get_sensor(entity_filter)
             return [sensor] if sensor else []
         return self.config.sensors
     
     def _process_sensor(self, sensor_config: SensorConfig) -> Dict:
-        """Process een individuele sensor"""
+        """Process an individual sensor"""
         session = self.db_manager.get_session()
         analyzer = SensorAnalyzer(session)
         
@@ -91,18 +91,18 @@ class HADatabaseCleaner:
         }
         
         try:
-            # Haal metadata_id op
+            # Fetch metadata_id
             metadata_id = analyzer.get_metadata_id(sensor_config.entity_id)
             if not metadata_id:
-                stats['error'] = "Entity niet gevonden in database"
+                stats['error'] = "Entity not found in database"
                 return stats
             
-            # Downsample indien geconfigureerd
+            # Downsample if configured
             if sensor_config.downsample_after_days:
                 downsampler = DataDownsampler(session, self.dry_run)
                 stats['downsampled'] = downsampler.downsample_sensor(metadata_id, sensor_config)
             
-            # Purge oude data indien geconfigureerd
+            # Purge old data if configured
             if sensor_config.retention_days:
                 purger = DataPurger(session, self.dry_run)
                 stats['purged'] = purger.purge_old_data(metadata_id, sensor_config)
@@ -119,8 +119,8 @@ class HADatabaseCleaner:
         return stats
     
     def _print_summary(self, results: List[Dict]):
-        """Print samenvatting van cleanup resultaten"""
-        table = Table(title="\n✨ Cleanup Samenvatting")
+        """Print summary of cleanup results"""
+        table = Table(title="\n✨ Cleanup Summary")
         table.add_column("Entity", style="cyan")
         table.add_column("Downsampled", justify="right", style="yellow")
         table.add_column("Purged", justify="right", style="red")
@@ -144,7 +144,7 @@ class HADatabaseCleaner:
             total_purged += result['purged']
         
         table.add_row(
-            "[bold]TOTAAL[/bold]",
+            "[bold]TOTAL[/bold]",
             f"[bold]{total_downsampled:,}[/bold]",
             f"[bold]{total_purged:,}[/bold]",
             ""
@@ -153,7 +153,7 @@ class HADatabaseCleaner:
         console.print(table)
         
         if self.dry_run:
-            console.print("\n[yellow]⚠️  Dit was een dry run - geen data is verwijderd[/yellow]")
+            console.print("\n[yellow]⚠️  This was a dry run - no data was deleted[/yellow]")
     
     def close(self):
         """Cleanup resources"""
