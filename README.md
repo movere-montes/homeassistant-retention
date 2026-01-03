@@ -1,20 +1,20 @@
 # Home Assistant Database Retention & Downsampling
 
 This tool helps manage the size of a Home Assistant PostgreSQL database by:
+
 - Downsampling old high-frequency numeric sensor data to coarser intervals
 - Purging very old records beyond a retention window
 - Analyzing the impact before applying changes (dry-run)
 - Operating per-entity with fine-grained rules
 
 Core components:
+
 - CLI entrypoint: see [`main.py`](main.py) and [`app/cli.py`](app/cli.py)
 - Configuration loader and validation: [`app/config.py`](app/config.py)
 - Orchestration and reporting: [`app/cleaner.py`](app/cleaner.py)
 - Database operations (analyze/downsample/purge): [`app/database.py`](app/database.py)
 
 Default configuration path: `/config/retention_config.yaml` (overridable with `--config`).
-
-
 
 ## How it works (summary)
 
@@ -27,14 +27,14 @@ Default configuration path: `/config/retention_config.yaml` (overridable with `-
   - Deletes all records older than the configured retention period
 
 These behaviors are implemented in:
+
 - Downsampling: see DataDownsampler in [`app/database.py`](app/database.py)
 - Purging: see DataPurger in [`app/database.py`](app/database.py)
-
-
 
 ## Configuration schema (YAML)
 
 Top-level keys:
+
 - `database`:
   - `host` (str)
   - `port` (int, default 5432)
@@ -48,8 +48,6 @@ Top-level keys:
   - `retention_days` (int, optional; non-negative)
 
 Validation and defaults are applied by [`app/config.py`](app/config.py).
-
-
 
 ## At least 3 configuration examples
 
@@ -77,9 +75,9 @@ sensors:
 ```
 
 Behavior:
+
 - Deletes records older than the specified retention window
 - No downsampling is performed
-
 
 ### Example 2 — Downsample-only (no purging)
 
@@ -104,9 +102,9 @@ sensors:
 ```
 
 Behavior:
+
 - For data older than the `downsample_after_days`, keeps 1 averaged numeric point per bucket
 - No deletion based on age (no `retention_days`)
-
 
 ### Example 3 — Mixed rules (downsample + purge)
 
@@ -137,8 +135,8 @@ sensors:
 ```
 
 Behavior:
-- For each sensor, both downsampling and purging rules apply when configured
 
+- For each sensor, both downsampling and purging rules apply when configured
 
 ### Example 4 — Multiple entities with different intervals
 
@@ -168,8 +166,6 @@ sensors:
     retention_days: 21
 ```
 
-
-
 ## Commands
 
 The CLI provides three subcommands. The default config path is `/config/retention_config.yaml`; override with `--config` or `-c`.
@@ -179,7 +175,7 @@ The CLI provides three subcommands. The default config path is `/config/retentio
   - Source: `validate` in [`app/cli.py`](app/cli.py)
 
 ```bash
-python3 main.py validate --config /config/retention_config.yaml
+python main.py validate --config /config/retention_config.yaml
 ```
 
 - Analyze impact (no changes):
@@ -188,8 +184,8 @@ python3 main.py validate --config /config/retention_config.yaml
   - Source: `analyze` in [`app/cli.py`](app/cli.py)
 
 ```bash
-python3 main.py analyze --config /config/retention_config.yaml
-python3 main.py analyze --config /config/retention_config.yaml --entity sensor.main_power
+python main.py analyze --config /config/retention_config.yaml
+python main.py analyze --config /config/retention_config.yaml --entity sensor.main_power
 ```
 
 - Cleanup (apply changes):
@@ -200,74 +196,24 @@ python3 main.py analyze --config /config/retention_config.yaml --entity sensor.m
 
 ```bash
 # Preview only
-python3 main.py cleanup --config /config/retention_config.yaml --dry-run
+python main.py cleanup --config /config/retention_config.yaml --dry-run
 
 # Apply for all sensors
-python3 main.py cleanup --config /config/retention_config.yaml
+python main.py cleanup --config /config/retention_config.yaml
 
 # Apply for one entity, verbose
-python3 main.py cleanup -c /config/retention_config.yaml -e sensor.main_power -v
+python main.py cleanup -c /config/retention_config.yaml -e sensor.main_power -v
 ```
 
-
-
 ## Running
-
-### Python
 
 Ensure your environment has access to your Home Assistant PostgreSQL database.
 
 ```bash
-# From the repository root:
-python3 -m venv .venv
-source .venv/bin/activate
-
-# Install dependencies (refer to your package manager, e.g., pip/poetry/uv)
-# Example with pip if a wheel/sdist is available locally:
-pip install -e .
-
-# Then run commands (examples):
-python3 main.py validate -c /path/to/retention_config.yaml
-python3 main.py analyze -c /path/to/retention_config.yaml
-python3 main.py cleanup -c /path/to/retention_config.yaml --dry-run
+python main.py validate -c /path/to/retention_config.yaml
+python main.py analyze -c /path/to/retention_config.yaml
+python main.py cleanup -c /path/to/retention_config.yaml --dry-run
 ```
-
-
-### Docker
-
-The CLI defaults to `/config/retention_config.yaml` inside the container. Mount your config directory to `/config`. Ensure the container can reach your Postgres (e.g., via `--network host` on Linux, or use `host.docker.internal` for the DB host on macOS/Windows).
-
-Build:
-
-```bash
-docker build -t ha-retention .
-```
-
-Validate:
-
-```bash
-docker run --rm \
-  -v $(pwd)/examples:/config \
-  ha-retention validate
-```
-
-Analyze a single entity:
-
-```bash
-docker run --rm \
-  -v $(pwd)/examples:/config \
-  ha-retention analyze -e sensor.main_power
-```
-
-Cleanup dry-run:
-
-```bash
-docker run --rm \
-  -v $(pwd)/examples:/config \
-  ha-retention cleanup --dry-run
-```
-
-
 
 ## Notes and recommendations
 
@@ -277,22 +223,3 @@ docker run --rm \
 - Choose `downsample_interval_minutes` based on how much granularity you’re willing to lose for older data.
 - Use more aggressive rules for very chatty sensors (e.g., power) and conservative rules for sensors that benefit from long-term trends (e.g., temperature).
 - Make regular backups of your database before applying retention policies.
-
-
-
-## Troubleshooting
-
-- Connection issues:
-  - Verify host/port/user/password in `database` config.
-  - From Docker on macOS/Windows, set `host: host.docker.internal` to reach the host DB.
-- Entity not found:
-  - Ensure the `entity_id` exists in `states_meta` and `states` tables.
-- Performance:
-  - Run off-hours.
-  - Use smaller intervals only when they add value; coarse intervals reduce compute and storage.
-
-
-
-## License
-
-MIT
