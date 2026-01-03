@@ -1,0 +1,15 @@
+# Directories
+__pycache__/
+.git/
+.idea/
+.venv/
+.vscode/
+build/
+dist/
+venv/
+
+# Files
+.DS_Store
+.env
+.env.*
+*.log
