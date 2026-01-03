@@ -31,39 +31,79 @@ These behaviors are implemented in:
 - Downsampling: see DataDownsampler in [`app/database.py`](app/database.py)
 - Purging: see DataPurger in [`app/database.py`](app/database.py)
 
-## Configuration schema (YAML)
+## Configuration schema (.env + YAML)
 
-Top-level keys:
+Database connection is configured via environment variables loaded from a `.env` file placed next to your YAML (e.g., `/config/.env`) or via OS environment variables. The YAML config contains only the `sensors` rules.
 
-- `database`:
-  - `host` (str)
-  - `port` (int, default 5432)
-  - `database` (str, default `homeassistant`)
-  - `user` (str, default `homeassistant`)
-  - `password` (str)
+Environment variables (with defaults if not set):
+- `DB_HOST` (default `localhost`)
+- `DB_PORT` (default `5432`)
+- `DB_NAME` (default `homeassistant`)
+- `DB_USER` (default `homeassistant`)
+- `DB_PASSWORD` (no default)
+
+YAML top-level keys:
 - `sensors`: list of per-entity rules:
   - `entity_id` (str, required)
   - `downsample_after_days` (int, optional; non-negative)
   - `downsample_interval_minutes` (int, optional; default 60; min 1)
   - `retention_days` (int, optional; non-negative)
 
-Validation and defaults are applied by [`app/config.py`](app/config.py).
+Validation, defaults, and .env loading are applied by [`app/config.py`](app/config.py).
+
+## .env database configuration examples
+
+Place one of these as `/config/.env` (next to `/config/retention_config.yaml`), or export them as OS environment variables.
+
+- Local machine (tool and PostgreSQL on the same host):
+
+```
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_NAME=homeassistant
+DB_USER=homeassistant
+DB_PASSWORD=your-db-password
+```
+
+- Docker container connecting to PostgreSQL on the host (macOS/Windows):
+
+```
+DB_HOST=host.docker.internal
+DB_PORT=5432
+DB_NAME=homeassistant
+DB_USER=homeassistant
+DB_PASSWORD=your-db-password
+```
+
+- Docker Compose (service name "postgres" on the same network):
+
+```
+DB_HOST=postgres
+DB_PORT=5432
+DB_NAME=homeassistant
+DB_USER=homeassistant
+DB_PASSWORD=your-db-password
+```
+
+Note: If your password contains special URL characters, prefer simple alphanumerics. The tool builds the URL directly and does not URL-encode credentials.
 
 ## At least 3 configuration examples
 
-Below are four ready-to-use examples. Copy one to `/config/retention_config.yaml` (or another path and pass with `--config`).
+Below are four ready-to-use examples. Copy YAML to `/config/retention_config.yaml` and place a matching `.env` next to it at `/config/.env` (or export variables in your environment). The database connection is read from environment; the YAML contains only `sensors`.
 
 ### Example 1 — Purge-only (no downsampling)
 
-```yaml
-# retention_config.yaml
-database:
-  host: 127.0.0.1
-  port: 5432
-  database: homeassistant
-  user: homeassistant
-  password: your-db-password
+`.env`:
+```
+DB_HOST=127.0.0.1
+DB_PORT=5432
+DB_NAME=homeassistant
+DB_USER=homeassistant
+DB_PASSWORD=your-db-password
+```
 
+`retention_config.yaml`:
+```yaml
 sensors:
   # Keep last 30 days for humidity; older data is deleted
   - entity_id: sensor.living_room_humidity
@@ -81,14 +121,17 @@ Behavior:
 
 ### Example 2 — Downsample-only (no purging)
 
-```yaml
-database:
-  host: 192.168.1.10
-  port: 5432
-  database: homeassistant
-  user: homeassistant
-  password: supersecret
+`.env`:
+```
+DB_HOST=192.168.1.10
+DB_PORT=5432
+DB_NAME=homeassistant
+DB_USER=homeassistant
+DB_PASSWORD=supersecret
+```
 
+`retention_config.yaml`:
+```yaml
 sensors:
   # After 7 days, average power draw into 15-minute buckets
   - entity_id: sensor.house_power_w
@@ -108,14 +151,17 @@ Behavior:
 
 ### Example 3 — Mixed rules (downsample + purge)
 
-```yaml
-database:
-  host: host.docker.internal   # Works from Docker on macOS/Windows to reach host Postgres
-  port: 5432
-  database: homeassistant
-  user: ha_user
-  password: ha_password
+`.env`:
+```
+DB_HOST=host.docker.internal   # Works from Docker on macOS/Windows to reach host Postgres
+DB_PORT=5432
+DB_NAME=homeassistant
+DB_USER=ha_user
+DB_PASSWORD=ha_password
+```
 
+`retention_config.yaml`:
+```yaml
 sensors:
   # Keep 90 days total; downsample to hourly after 3 days
   - entity_id: sensor.outdoor_temperature
@@ -140,14 +186,17 @@ Behavior:
 
 ### Example 4 — Multiple entities with different intervals
 
-```yaml
-database:
-  host: postgres.internal
-  port: 5432
-  database: homeassistant
-  user: ha
-  password: change-me
+`.env`:
+```
+DB_HOST=postgres.internal
+DB_PORT=5432
+DB_NAME=homeassistant
+DB_USER=ha
+DB_PASSWORD=change-me
+```
 
+`retention_config.yaml`:
+```yaml
 sensors:
   # Fast-changing power: downsample to 1-minute after 2 days, retain 14 days
   - entity_id: sensor.main_power
