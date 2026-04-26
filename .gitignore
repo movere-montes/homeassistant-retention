@@ -1,3 +1,8 @@
+# Folders
 app/__pycache__/
 .ansible/
 .vscode/
+
+# Files
+retention_config.yml
+.env
