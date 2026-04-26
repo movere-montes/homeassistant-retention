@@ -1,0 +1,11 @@
+sensors:
+  - entity_id: sensor.p1_meter_power
+    downsample_after_days: 14
+    downsample_interval_minutes: 5
+    retention_days: 90
+  - entity_id: sensor.p1_meter_energy_import_tariff_1
+    retention_days: 1
+  - entity_id: sensor.p1_meter_energy_export_tariff_2
+    retention_days: 1
+  - entity_id: sensor.p1_meter_energy_import_tariff_2
+    retention_days: 1
