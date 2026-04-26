@@ -1,5 +1,6 @@
 # Ignored directories
 __pycache__/
+app/__pycache__/
 .ansible/
 .git/
 .idea/
