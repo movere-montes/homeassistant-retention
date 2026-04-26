@@ -53,8 +53,6 @@ Validation, defaults, and .env loading are applied by [`app/config.py`](app/conf
 
 ## .env database configuration examples
 
-Place one of these as `/config/.env` (next to `/config/retention_config.yaml`), or export them as OS environment variables.
-
 - Local machine (tool and PostgreSQL on the same host):
 
 ```
@@ -64,92 +62,9 @@ DB_NAME=homeassistant
 DB_USER=homeassistant
 DB_PASSWORD=your-db-password
 ```
-
-- Docker container connecting to PostgreSQL on the host (macOS/Windows):
-
-```
-DB_HOST=host.docker.internal
-DB_PORT=5432
-DB_NAME=homeassistant
-DB_USER=homeassistant
-DB_PASSWORD=your-db-password
-```
-
-- Docker Compose (service name "postgres" on the same network):
-
-```
-DB_HOST=postgres
-DB_PORT=5432
-DB_NAME=homeassistant
-DB_USER=homeassistant
-DB_PASSWORD=your-db-password
-```
-
 Note: If your password contains special URL characters, prefer simple alphanumerics. The tool builds the URL directly and does not URL-encode credentials.
 
-## At least 3 configuration examples
-
-Below are four ready-to-use examples. Copy YAML to `/config/retention_config.yaml` and place a matching `.env` next to it at `/config/.env` (or export variables in your environment). The database connection is read from environment; the YAML contains only `sensors`.
-
-### Example 1 — Purge-only (no downsampling)
-
-`.env`:
-```
-DB_HOST=127.0.0.1
-DB_PORT=5432
-DB_NAME=homeassistant
-DB_USER=homeassistant
-DB_PASSWORD=your-db-password
-```
-
-`retention_config.yaml`:
-```yaml
-sensors:
-  # Keep last 30 days for humidity; older data is deleted
-  - entity_id: sensor.living_room_humidity
-    retention_days: 30
-
-  # Keep last 14 days for motion; motion is typically boolean/non-numeric
-  - entity_id: binary_sensor.kitchen_motion
-    retention_days: 14
-```
-
-Behavior:
-
-- Deletes records older than the specified retention window
-- No downsampling is performed
-
-### Example 2 — Downsample-only (no purging)
-
-`.env`:
-```
-DB_HOST=192.168.1.10
-DB_PORT=5432
-DB_NAME=homeassistant
-DB_USER=homeassistant
-DB_PASSWORD=supersecret
-```
-
-`retention_config.yaml`:
-```yaml
-sensors:
-  # After 7 days, average power draw into 15-minute buckets
-  - entity_id: sensor.house_power_w
-    downsample_after_days: 7
-    downsample_interval_minutes: 15
-
-  # After 3 days, average temperature into 5-minute buckets
-  - entity_id: sensor.bedroom_temperature
-    downsample_after_days: 3
-    downsample_interval_minutes: 5
-```
-
-Behavior:
-
-- For data older than the `downsample_after_days`, keeps 1 averaged numeric point per bucket
-- No deletion based on age (no `retention_days`)
-
-### Example 3 — Mixed rules (downsample + purge)
+## Example
 
 `.env`:
 ```
@@ -179,69 +94,6 @@ sensors:
     downsample_interval_minutes: 5
     retention_days: 30
 ```
-
-Behavior:
-
-- For each sensor, both downsampling and purging rules apply when configured
-
-### Example 4 — Multiple entities with different intervals
-
-`.env`:
-```
-DB_HOST=postgres.internal
-DB_PORT=5432
-DB_NAME=homeassistant
-DB_USER=ha
-DB_PASSWORD=change-me
-```
-
-`retention_config.yaml`:
-```yaml
-sensors:
-  # Fast-changing power: downsample to 1-minute after 2 days, retain 14 days
-  - entity_id: sensor.main_power
-    downsample_after_days: 2
-    downsample_interval_minutes: 1
-    retention_days: 14
-
-  # Temperature: downsample to 30-minute after 7 days, retain 120 days
-  - entity_id: sensor.attic_temperature
-    downsample_after_days: 7
-    downsample_interval_minutes: 30
-    retention_days: 120
-
-  # Motion: purge after 21 days (no downsample)
-  - entity_id: binary_sensor.hall_motion
-    retention_days: 21
-```
-
-## Commands
-
-The CLI provides three subcommands. The default config path is `/config/retention_config.yaml`; override with `--config` or `-c`.
-
-- Validate configuration:
-  - Check structure and show a summary
-  - Source: `validate` in [`app/cli.py`](app/cli.py)
-
-```bash
-python main.py validate --config /config/retention_config.yaml
-```
-
-- Analyze impact (no changes):
-  - Shows total records, would-be downsample count, would-be purge count, oldest record
-  - Optional: `--entity` to filter a single entity_id
-  - Source: `analyze` in [`app/cli.py`](app/cli.py)
-
-```bash
-python main.py analyze --config /config/retention_config.yaml
-python main.py analyze --config /config/retention_config.yaml --entity sensor.main_power
-```
-
-- Cleanup (apply changes):
-  - Use `--dry-run` to preview first
-  - Optional: `--entity` to process a single sensor
-  - Optional: `--verbose` for debug logs
-  - Source: `cleanup` in [`app/cli.py`](app/cli.py)
 
 ```bash
 # Preview only
