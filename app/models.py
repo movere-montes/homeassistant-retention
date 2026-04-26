@@ -1,6 +1,6 @@
 """SQLAlchemy models for Home Assistant database"""
 
-from sqlalchemy import Column, Integer, String, DateTime, BigInteger
+from sqlalchemy import Column, Integer, String, Float, BigInteger
 from sqlalchemy.ext.declarative import declarative_base
 
 Base = declarative_base()
@@ -21,5 +21,5 @@ class States(Base):
     state_id = Column(BigInteger, primary_key=True)
     metadata_id = Column(Integer, nullable=False, index=True)
     state = Column(String(255))
-    last_updated_ts = Column(DateTime, nullable=False, index=True)
-    last_changed_ts = Column(DateTime)
+    last_updated_ts = Column(Float, nullable=False, index=True)
+    last_changed_ts = Column(Float)

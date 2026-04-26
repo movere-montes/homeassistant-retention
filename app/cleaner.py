@@ -1,6 +1,7 @@
 """Core logic for database cleanup"""
 
 import logging
+from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 from rich.console import Console
 from rich.table import Table
@@ -47,7 +48,7 @@ class HADatabaseCleaner:
                     f"{analysis['total_records']:,}",
                     f"{analysis['downsample_count']:,}",
                     f"{analysis['purge_count']:,}",
-                    analysis['oldest_record'].strftime('%Y-%m-%d') if analysis['oldest_record'] else 'N/A'
+                    datetime.fromtimestamp(analysis['oldest_record']).strftime('%Y-%m-%d') if analysis['oldest_record'] else 'N/A'
                 )
         
         console.print(table)
@@ -82,40 +83,53 @@ class HADatabaseCleaner:
         """Process an individual sensor"""
         session = self.db_manager.get_session()
         analyzer = SensorAnalyzer(session)
-        
+
         stats = {
             'entity_id': sensor_config.entity_id,
             'downsampled': 0,
             'purged': 0,
             'error': None
         }
-        
+
         try:
             # Fetch metadata_id
             metadata_id = analyzer.get_metadata_id(sensor_config.entity_id)
             if not metadata_id:
                 stats['error'] = "Entity not found in database"
+                console.print(f"  [red]⚠ Entity not found in database[/red]")
                 return stats
-            
+
             # Downsample if configured
             if sensor_config.downsample_after_days:
+                cutoff = datetime.now() - timedelta(days=sensor_config.downsample_after_days)
+                console.print(
+                    f"  Downsampling records older than [dim]{cutoff.date()}[/dim]"
+                    f" to [dim]{sensor_config.downsample_interval_minutes}m[/dim] intervals..."
+                )
                 downsampler = DataDownsampler(session, self.dry_run)
                 stats['downsampled'] = downsampler.downsample_sensor(metadata_id, sensor_config)
-            
+                console.print(f"  [yellow]→ {stats['downsampled']:,} records downsampled[/yellow]")
+
             # Purge old data if configured
             if sensor_config.retention_days:
+                cutoff = datetime.now() - timedelta(days=sensor_config.retention_days)
+                console.print(
+                    f"  Purging records older than [dim]{cutoff.date()}[/dim]"
+                    f" (retention: [dim]{sensor_config.retention_days}d[/dim])..."
+                )
                 purger = DataPurger(session, self.dry_run)
                 stats['purged'] = purger.purge_old_data(metadata_id, sensor_config)
-        
+                console.print(f"  [red]→ {stats['purged']:,} records purged[/red]")
+
         except Exception as e:
             logger.error(f"Error processing {sensor_config.entity_id}: {e}", exc_info=True)
             stats['error'] = str(e)
             if not self.dry_run:
                 session.rollback()
-        
+
         finally:
             session.close()
-        
+
         return stats
     
     def _print_summary(self, results: List[Dict]):
