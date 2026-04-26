@@ -8,7 +8,10 @@ from rich.table import Table
 from rich.progress import track
 
 from .config import Config, SensorConfig
-from .database import DatabaseManager, SensorAnalyzer, DataDownsampler, DataPurger
+from .database import DatabaseManager
+from .analyzer import SensorAnalyzer
+from .downsampler import DataDownsampler
+from .purger import DataPurger
 
 logger = logging.getLogger(__name__)
 console = Console()
