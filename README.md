@@ -12,7 +12,10 @@ Core components:
 - CLI entrypoint: see [`main.py`](main.py) and [`app/cli.py`](app/cli.py)
 - Configuration loader and validation: [`app/config.py`](app/config.py)
 - Orchestration and reporting: [`app/cleaner.py`](app/cleaner.py)
-- Database operations (analyze/downsample/purge): [`app/database.py`](app/database.py)
+- Sensor analysis: [`app/analyzer.py`](app/analyzer.py)
+- Downsampling logic: [`app/downsampler.py`](app/downsampler.py)
+- Purge logic: [`app/purger.py`](app/purger.py)
+- ORM models: [`app/models.py`](app/models.py)
 
 Default configuration path: `/config/retention_config.yaml` (overridable with `--config`).
 
@@ -28,8 +31,8 @@ Default configuration path: `/config/retention_config.yaml` (overridable with `-
 
 These behaviors are implemented in:
 
-- Downsampling: see DataDownsampler in [`app/database.py`](app/database.py)
-- Purging: see DataPurger in [`app/database.py`](app/database.py)
+- Downsampling: see `DataDownsampler` in [`app/downsampler.py`](app/downsampler.py)
+- Purging: see `DataPurger` in [`app/purger.py`](app/purger.py)
 
 ## Configuration schema (.env + YAML)
 
