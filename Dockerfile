@@ -1,36 +1,27 @@
-FROM almalinux:9-minimal
-
-ENV PYTHON_VERSION=3.12
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim
 
 # Metadata
 LABEL maintainer="Marijn"
 LABEL description="Home Assistant Database Retention & Downsampling Tool"
 
-COPY --from=ghcr.io/astral-sh/uv:0.8 /uv /uvx /bin/
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
 
-# Install python and set global
-RUN uv python install ${PYTHON_VERSION}
-
-# Working directory
 WORKDIR /app
 
-# Copy application code
+# Install dependencies first for layer caching
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-install-project --no-dev
+
+# Copy application code and install project
 COPY app/ ./app/
 COPY main.py .
-COPY pyproject.toml .
 
-# Setup venv and install packages
-RUN uv venv && \
-  uv pip install -r pyproject.toml && \
-  uv cache clean && \
-  # Create config dir
-  mkdir -p /config
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev && \
+    mkdir -p /config
 
-# Set permissions
-RUN chmod +x main.py
-
-# Ensure venv is used by default
 ENV PATH="/app/.venv/bin:$PATH"
 
-# Default command
 CMD ["python", "main.py", "cleanup", "--config", "/config/retention_config.yaml"]
