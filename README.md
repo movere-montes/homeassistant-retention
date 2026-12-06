@@ -119,6 +119,46 @@ python main.py analyze -c /path/to/retention_config.yaml
 python main.py cleanup -c /path/to/retention_config.yaml --dry-run
 ```
 
+## Running with Docker / Docker Compose
+
+The image uses `ENTRYPOINT ["python", "main.py"]` with a default `CMD ["cleanup", "--config", "/config/retention_config.yaml"]`. Mount your YAML config into `/config` and override the command's arguments to pick a different subcommand, config path, or flags.
+
+Build the image:
+
+```bash
+docker build -t ha-retention -f Containerfile .
+```
+
+Run with a mounted config (defaults to `cleanup --config /config/retention_config.yaml`):
+
+```bash
+docker run --rm \
+  -v /path/to/retention_config.yaml:/config/retention_config.yaml:ro \
+  --env-file .env \
+  ha-retention
+```
+
+Override the arguments, e.g. a dry-run analyze pass, or a different config filename:
+
+```bash
+docker run --rm \
+  -v /path/to/retention_config.yaml:/config/my_config.yaml:ro \
+  --env-file .env \
+  ha-retention analyze --config /config/my_config.yaml --verbose
+
+docker run --rm \
+  -v /path/to/retention_config.yaml:/config/retention_config.yaml:ro \
+  --env-file .env \
+  ha-retention cleanup --config /config/retention_config.yaml --dry-run
+```
+
+A [`docker-compose.yml`](docker-compose.yml) is included in the repo with the same setup:
+
+```bash
+docker compose run --rm ha-retention
+docker compose run --rm ha-retention analyze --config /config/retention_config.yaml --dry-run
+```
+
 ## Notes and recommendations
 
 - Always run `validate` and `analyze` before `cleanup`.

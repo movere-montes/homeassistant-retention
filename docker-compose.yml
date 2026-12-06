@@ -1,0 +1,12 @@
+services:
+  ha-retention:
+    build:
+      context: .
+      dockerfile: Containerfile
+    volumes:
+      - ./retention_config.yaml:/config/retention_config.yaml:ro
+    env_file:
+      - .env
+    # Default command runs: cleanup --config /config/retention_config.yaml
+    # Override per-run, e.g.:
+    # command: ["analyze", "--config", "/config/retention_config.yaml", "--verbose"]

@@ -2,6 +2,7 @@
 app/__pycache__/
 .ansible/
 .vscode/
+.venv/
 
 # Files
 retention_config.yml

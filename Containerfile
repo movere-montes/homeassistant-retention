@@ -23,4 +23,5 @@ RUN uv sync --frozen --no-dev && \
 
 ENV PATH="/app/.venv/bin:$PATH"
 
-CMD ["python", "main.py", "cleanup", "--config", "/config/retention_config.yaml"]
+ENTRYPOINT ["python", "main.py"]
+CMD ["cleanup", "--config", "/config/retention_config.yaml"]
