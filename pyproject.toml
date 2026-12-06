@@ -2,14 +2,14 @@
 name = "ha-retention"
 version = "1.0.0"
 description = "Home Assistant Database Retention & Downsampling Tool"
-requires-python = ">=3.10"
+requires-python = ">=3.14"
 dependencies = [
     "sqlalchemy>=2.0.36",
     "psycopg2-binary>=2.9.10",
-    "click==8.1.7",
-    "pyyaml==6.0.1",
-    "rich==13.7.0",
-    "python-dotenv==1.0.1",
+    "click==8.5.1",
+    "pyyaml==6.0.4",
+    "rich==15.0.0",
+    "python-dotenv==1.2.4",
 ]
 
 [project.scripts]
