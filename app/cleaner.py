@@ -3,6 +3,7 @@
 import logging
 from datetime import datetime, timedelta
 from typing import List, Dict, Optional
+from sqlalchemy import text
 from rich.console import Console
 from rich.table import Table
 from rich.progress import track
@@ -66,15 +67,29 @@ class HADatabaseCleaner:
             return
         
         console.print(f"\n[bold]🧹 Start cleanup for {len(sensors)} sensor(s)[/bold]\n")
-        
+
+        size_before = self._get_states_table_size()
+
         results = []
         for sensor in sensors:
             console.print(f"\n[bold cyan]Processing: {sensor.entity_id}[/bold cyan]")
             result = self._process_sensor(sensor)
             results.append(result)
-        
-        self._print_summary(results)
-    
+
+        size_after = self._get_states_table_size()
+
+        self._print_summary(results, size_before, size_after)
+
+    def _get_states_table_size(self) -> str:
+        """Human-readable size (data + indexes) of the states table right now."""
+        session = self.db_manager.get_session()
+        try:
+            return session.execute(
+                text("SELECT pg_size_pretty(pg_total_relation_size('states'))")
+            ).scalar()
+        finally:
+            session.close()
+
     def _filter_sensors(self, entity_filter: Optional[str] = None) -> List[SensorConfig]:
         """Filter sensors based on entity_id"""
         if entity_filter:
@@ -89,6 +104,8 @@ class HADatabaseCleaner:
 
         stats = {
             'entity_id': sensor_config.entity_id,
+            'total_before': 0,
+            'total_after': 0,
             'downsampled': 0,
             'purged': 0,
             'error': None
@@ -101,6 +118,8 @@ class HADatabaseCleaner:
                 stats['error'] = "Entity not found in database"
                 console.print(f"  [red]⚠ Entity not found in database[/red]")
                 return stats
+
+            stats['total_before'] = analyzer.get_record_count(metadata_id)
 
             # Downsample if configured
             if sensor_config.downsample_after_days:
@@ -124,6 +143,12 @@ class HADatabaseCleaner:
                 stats['purged'] = purger.purge_old_data(metadata_id, sensor_config)
                 console.print(f"  [red]→ {stats['purged']:,} records purged[/red]")
 
+            if self.dry_run:
+                # Nothing was actually written; project the resulting count instead.
+                stats['total_after'] = stats['total_before'] - stats['downsampled'] - stats['purged']
+            else:
+                stats['total_after'] = analyzer.get_record_count(metadata_id)
+
         except Exception as e:
             logger.error(f"Error processing {sensor_config.entity_id}: {e}", exc_info=True)
             stats['error'] = str(e)
@@ -135,42 +160,64 @@ class HADatabaseCleaner:
 
         return stats
     
-    def _print_summary(self, results: List[Dict]):
-        """Print summary of cleanup results"""
+    def _print_summary(self, results: List[Dict], size_before: str, size_after: str):
+        """Print before/after summary of cleanup results"""
         table = Table(title="\n✨ Cleanup Summary")
         table.add_column("Entity", style="cyan")
+        table.add_column("Before", justify="right", style="white")
+        table.add_column("After", justify="right", style="white")
         table.add_column("Downsampled", justify="right", style="yellow")
         table.add_column("Purged", justify="right", style="red")
+        table.add_column("Reduction", justify="right", style="green")
         table.add_column("Status", style="green")
-        
+
+        total_before = 0
+        total_after = 0
         total_downsampled = 0
         total_purged = 0
-        
+
         for result in results:
             status = "✓" if not result['error'] else f"✗ {result['error']}"
             style = "" if not result['error'] else "red"
-            
+            reduction = (
+                f"{(1 - result['total_after'] / result['total_before']) * 100:.1f}%"
+                if result['total_before'] else "—"
+            )
+
             table.add_row(
                 result['entity_id'],
+                f"{result['total_before']:,}",
+                f"{result['total_after']:,}",
                 f"{result['downsampled']:,}",
                 f"{result['purged']:,}",
+                reduction,
                 status,
                 style=style
             )
+            total_before += result['total_before']
+            total_after += result['total_after']
             total_downsampled += result['downsampled']
             total_purged += result['purged']
-        
+
+        total_reduction = (
+            f"{(1 - total_after / total_before) * 100:.1f}%" if total_before else "—"
+        )
+
         table.add_row(
             "[bold]TOTAL[/bold]",
+            f"[bold]{total_before:,}[/bold]",
+            f"[bold]{total_after:,}[/bold]",
             f"[bold]{total_downsampled:,}[/bold]",
             f"[bold]{total_purged:,}[/bold]",
+            f"[bold]{total_reduction}[/bold]",
             ""
         )
-        
+
         console.print(table)
-        
+        console.print(f"\n[bold]States table size:[/bold] {size_before} → {size_after}")
+
         if self.dry_run:
-            console.print("\n[yellow]⚠️  This was a dry run - no data was deleted[/yellow]")
+            console.print("\n[yellow]⚠️  This was a dry run - no data was deleted (table size unchanged)[/yellow]")
     
     def close(self):
         """Cleanup resources"""
