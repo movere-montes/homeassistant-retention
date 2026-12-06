@@ -1,0 +1,31 @@
+sensors:
+  - entity_id: sensor.p1_meter_power_phase_1
+    retention_days: 31
+  - entity_id: sensor.p1_meter_power_phase_2
+    retention_days: 31
+  - entity_id: sensor.p1_meter_power_phase_3
+    retention_days: 31
+  - entity_id: sensor.p1_meter_energy_export
+    downsample_after_days: 31
+    downsample_interval_minutes: 5
+    retention_days: 3650
+  - entity_id: sensor.p1_meter_energy_export_tariff_2
+    downsample_after_days: 31
+    downsample_interval_minutes: 5
+    retention_days: 3650
+  - entity_id: sensor.p1_meter_energy_import
+    downsample_after_days: 31
+    downsample_interval_minutes: 5
+    retention_days: 3650
+  - entity_id: sensor.p1_meter_energy_import_tariff_1
+    downsample_after_days: 31
+    downsample_interval_minutes: 5
+    retention_days: 3650
+  - entity_id: sensor.p1_meter_energy_import_tariff_2
+    downsample_after_days: 31
+    downsample_interval_minutes: 5
+    retention_days: 3650
+  - entity_id: sensor.p1_meter_power
+    downsample_after_days: 31
+    downsample_interval_minutes: 5
+    retention_days: 3650
