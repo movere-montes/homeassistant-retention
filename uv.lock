@@ -35,7 +35,7 @@ wheels = [
 ]
 
 [[package]]
-name = "ha-retention"
+name = "homeassistant-retention"
 version = "1.0.0"
 source = { virtual = "." }
 dependencies = [

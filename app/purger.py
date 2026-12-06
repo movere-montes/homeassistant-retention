@@ -65,16 +65,22 @@ class DataPurger:
         we are about to delete.  This is required because of the self-referential
         FK (states_old_state_id_fkey); without this step the DELETE raises a
         ForeignKeyViolation.
+
+        The outer UPDATE is also scoped to metadata_id: old_state_id always chains
+        to the previous state of the same entity, so without this filter Postgres
+        has to scan the entire states table (every entity, all history) instead of
+        just this sensor's rows, since old_state_id itself isn't indexed.
         """
         self.session.execute(
             text("""
                 UPDATE states
                 SET old_state_id = NULL
-                WHERE old_state_id IN (
-                    SELECT state_id FROM states
-                    WHERE metadata_id = :metadata_id
-                        AND last_updated_ts < :cutoff_ts
-                )
+                WHERE metadata_id = :metadata_id
+                    AND old_state_id IN (
+                        SELECT state_id FROM states
+                        WHERE metadata_id = :metadata_id
+                            AND last_updated_ts < :cutoff_ts
+                    )
             """),
             {'metadata_id': metadata_id, 'cutoff_ts': cutoff_ts}
         )

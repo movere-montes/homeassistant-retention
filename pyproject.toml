@@ -1,5 +1,5 @@
 [project]
-name = "ha-retention"
+name = "homeassistant-retention"
 version = "1.0.0"
 description = "Home Assistant Database Retention & Downsampling Tool"
 requires-python = ">=3.14"

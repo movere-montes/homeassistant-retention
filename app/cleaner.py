@@ -1,6 +1,7 @@
 """Core logic for database cleanup"""
 
 import logging
+import time
 from datetime import datetime, timedelta
 from typing import List, Dict, Optional
 from sqlalchemy import text
@@ -70,15 +71,25 @@ class HADatabaseCleaner:
 
         size_before = self._get_states_table_size()
 
+        start = time.monotonic()
         results = []
         for sensor in sensors:
             console.print(f"\n[bold cyan]Processing: {sensor.entity_id}[/bold cyan]")
             result = self._process_sensor(sensor)
             results.append(result)
+        total_duration = time.monotonic() - start
 
         size_after = self._get_states_table_size()
 
-        self._print_summary(results, size_before, size_after)
+        self._print_summary(results, size_before, size_after, total_duration)
+
+    @staticmethod
+    def _format_duration(seconds: float) -> str:
+        """Human-readable duration (e.g. '3.2s' or '2m 05s')."""
+        if seconds < 60:
+            return f"{seconds:.1f}s"
+        minutes, secs = divmod(seconds, 60)
+        return f"{int(minutes)}m {secs:02.0f}s"
 
     def _get_states_table_size(self) -> str:
         """Human-readable size (data + indexes) of the states table right now."""
@@ -108,8 +119,11 @@ class HADatabaseCleaner:
             'total_after': 0,
             'downsampled': 0,
             'purged': 0,
+            'duration': 0.0,
             'error': None
         }
+
+        start = time.monotonic()
 
         try:
             # Fetch metadata_id
@@ -156,11 +170,12 @@ class HADatabaseCleaner:
                 session.rollback()
 
         finally:
+            stats['duration'] = time.monotonic() - start
             session.close()
 
         return stats
-    
-    def _print_summary(self, results: List[Dict], size_before: str, size_after: str):
+
+    def _print_summary(self, results: List[Dict], size_before: str, size_after: str, total_duration: float):
         """Print before/after summary of cleanup results"""
         table = Table(title="\n✨ Cleanup Summary")
         table.add_column("Entity", style="cyan")
@@ -169,6 +184,7 @@ class HADatabaseCleaner:
         table.add_column("Downsampled", justify="right", style="yellow")
         table.add_column("Purged", justify="right", style="red")
         table.add_column("Reduction", justify="right", style="green")
+        table.add_column("Duration", justify="right", style="dim")
         table.add_column("Status", style="green")
 
         total_before = 0
@@ -191,6 +207,7 @@ class HADatabaseCleaner:
                 f"{result['downsampled']:,}",
                 f"{result['purged']:,}",
                 reduction,
+                self._format_duration(result['duration']),
                 status,
                 style=style
             )
@@ -210,11 +227,13 @@ class HADatabaseCleaner:
             f"[bold]{total_downsampled:,}[/bold]",
             f"[bold]{total_purged:,}[/bold]",
             f"[bold]{total_reduction}[/bold]",
+            f"[bold]{self._format_duration(total_duration)}[/bold]",
             ""
         )
 
         console.print(table)
         console.print(f"\n[bold]States table size:[/bold] {size_before} → {size_after}")
+        console.print(f"[bold]Total duration:[/bold] {self._format_duration(total_duration)}")
 
         if self.dry_run:
             console.print("\n[yellow]⚠️  This was a dry run - no data was deleted (table size unchanged)[/yellow]")
